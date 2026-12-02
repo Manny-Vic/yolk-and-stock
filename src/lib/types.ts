@@ -93,6 +93,8 @@ export interface Product {
   reserved: number;
   reorderThreshold: number;
   supplierId: string;
+  /** Variety group shown as a section on New Order, e.g. "Chicken eggs", "Balut & Maalat". */
+  group?: string | undefined;
 }
 
 export interface Customer {
@@ -291,6 +293,12 @@ export interface Settings {
   maxCashierDiscountPct?: number | undefined;
   /** Receipt paper: full page, or 80mm / 58mm thermal roll */
   receiptPaper?: ReceiptPaper | undefined;
+  /** How New Order sorts product cards. "custom" = the order you arranged by dragging. */
+  productSort?: ProductSort | undefined;
+  /** Show New Order products in sections by variety group */
+  groupByVariety?: boolean | undefined;
 }
+
+export type ProductSort = "custom" | "name" | "price-asc" | "price-desc" | "stock";
 
 export type ReceiptPaper = "standard" | "80mm" | "58mm";

@@ -73,6 +73,7 @@ function InventoryPage() {
   const [editCost, setEditCost] = useState("");
   const [editThreshold, setEditThreshold] = useState("");
   const [editSupplier, setEditSupplier] = useState("");
+  const [editGroup, setEditGroup] = useState("");
 
   const totalValue = inventoryValue(products);
   const totalCases = products.reduce((s, p) => s + p.cases, 0);
@@ -100,6 +101,7 @@ function InventoryPage() {
     setEditCost((p.cost / 100).toFixed(2));
     setEditThreshold(String(p.reorderThreshold));
     setEditSupplier(p.supplierId);
+    setEditGroup(p.group ?? "");
   };
 
   const submitEdit = () => {
@@ -111,7 +113,7 @@ function InventoryPage() {
       toast.error("Enter valid price, cost, and threshold values.");
       return;
     }
-    updateProduct(editFor.id, { defaultPrice: price, cost, reorderThreshold: threshold, supplierId: editSupplier });
+    updateProduct(editFor.id, { defaultPrice: price, cost, reorderThreshold: threshold, supplierId: editSupplier, group: editGroup.trim() || undefined });
     toast.success(`${editFor.name} updated`);
     setEditFor(null);
   };
@@ -305,6 +307,22 @@ function InventoryPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div>
+              <Label className="text-xs">Variety group (optional)</Label>
+              <Input
+                className="mt-1"
+                list="variety-groups"
+                placeholder="e.g. Chicken eggs, Balut & Maalat, Pugo"
+                value={editGroup}
+                onChange={(e) => setEditGroup(e.target.value)}
+              />
+              <datalist id="variety-groups">
+                {[...new Set(products.map((x) => x.group?.trim()).filter(Boolean))].map((g) => (
+                  <option key={g} value={g} />
+                ))}
+              </datalist>
+              <p className="mt-1 text-[11px] text-muted-foreground">Products with the same group show together on New Order when “Group by variety” is on.</p>
             </div>
           </div>
           <DialogFooter>

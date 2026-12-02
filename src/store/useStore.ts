@@ -166,7 +166,12 @@ export interface StoreState {
 
   // Inventory
   adjustStock: (productId: string, delta: number, reason: string, note?: string) => void;
-  updateProduct: (productId: string, patch: Partial<Pick<Product, "name" | "defaultPrice" | "cost" | "reorderThreshold" | "supplierId">>) => void;
+  updateProduct: (productId: string, patch: Partial<Pick<Product, "name" | "defaultPrice" | "cost" | "reorderThreshold" | "supplierId" | "group">>) => void;
+  /**
+   * Put products in a new order (ids of ALL products, in display order). Optionally change some
+   * products' variety group at the same time (undefined = no group).
+   */
+  arrangeProducts: (order: string[], groups?: Record<string, string | undefined>) => void;
   addProduct: (p: Omit<Product, "id" | "reserved">) => void;
 
   // Customers / suppliers
@@ -665,6 +670,28 @@ export const useStore = create<StoreState>()(
           return {
             products: state.products.map((x) => (x.id === productId ? { ...x, ...patch } : x)),
             auditLog,
+          };
+        });
+      },
+
+      arrangeProducts: (order, groups) => {
+        set((state) => {
+          const byId = new Map(state.products.map((p) => [p.id, p]));
+          const seen = new Set<string>();
+          const next: Product[] = [];
+          for (const id of order) {
+            const p = byId.get(id);
+            if (!p || seen.has(id)) continue;
+            seen.add(id);
+            next.push(p);
+          }
+          // Never drop a product: anything not in `order` keeps its place at the end.
+          for (const p of state.products) if (!seen.has(p.id)) next.push(p);
+          const changed = groups ? Object.keys(groups) : [];
+          return {
+            products: next.map((p) =>
+              changed.includes(p.id) ? { ...p, group: groups![p.id]?.trim() || undefined } : p,
+            ),
           };
         });
       },
