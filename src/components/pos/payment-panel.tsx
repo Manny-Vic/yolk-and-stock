@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { customerStats } from "@/lib/derive";
 import { calcOrder, calcProfit, fmtMargin } from "@/lib/calc";
-import { addDaysISO, fmtPeso, parsePeso, todayISO } from "@/lib/money";
+import { addDaysISO, casesWord, fmtPeso, fmtQty, parsePeso, todayISO } from "@/lib/money";
 import type { PaymentMethod } from "@/lib/types";
 import { openShiftId, useStore, type NewPayment } from "@/store/useStore";
 import { requestOwnerApproval } from "@/components/staff/owner-approval";
@@ -148,7 +148,7 @@ export function PaymentPanel({ onCompleted }: { onCompleted: (orderId: string) =
         return;
       }
       const id = completeOrder(payments);
-      toast.success(`Order ${id} confirmed`, { description: `${totals.cases} cases · ${fmtPeso(totals.total)}` });
+      toast.success(`Order ${id} confirmed`, { description: `${fmtQty(totals.cases)} ${casesWord(totals.cases)} · ${fmtPeso(totals.total)}` });
       setMode("cash");
       setCashReceived("");
       setPartialAmount("");
@@ -170,7 +170,7 @@ export function PaymentPanel({ onCompleted }: { onCompleted: (orderId: string) =
         {/* Summary */}
         <div className="rounded-xl border bg-card p-3 shadow-card">
           <div className="space-y-1 text-[13px]">
-            <Row label={`Total cases (${totals.lineCount} line${totals.lineCount === 1 ? "" : "s"})`} value={String(totals.cases)} />
+            <Row label={`Total cases (${totals.lineCount} line${totals.lineCount === 1 ? "" : "s"})`} value={fmtQty(totals.cases)} />
             <Row label="Gross amount" value={fmtPeso(totals.gross)} />
             {totals.lineDiscounts > 0 ? <Row label="Line-item discounts" value={`−${fmtPeso(totals.lineDiscounts)}`} tone="primary" /> : null}
             {totals.orderDiscount > 0 ? <Row label="Order discount" value={`−${fmtPeso(totals.orderDiscount)}`} tone="primary" /> : null}

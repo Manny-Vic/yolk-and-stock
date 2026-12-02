@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fmtPeso, parsePeso, parseQty, todayISO } from "@/lib/money";
+import { fmtPeso, fmtQty, parsePeso, parseQty, todayISO } from "@/lib/money";
 import { inventoryValue } from "@/lib/derive";
 import type { Product } from "@/lib/types";
 import { useStore } from "@/store/useStore";
@@ -122,7 +122,7 @@ function InventoryPage() {
         <div>
           <h1 className="text-lg font-bold tracking-tight">Inventory</h1>
           <p className="text-xs text-muted-foreground">
-            Case-based stock · sold by the case only · {reserve ? "confirmed orders reserve cases until fulfilled" : "stock deducts when an order is completed"}
+            Case-based stock · sold by the case or half case · {reserve ? "confirmed orders reserve cases until fulfilled" : "stock deducts when an order is completed"}
           </p>
         </div>
         <Button size="sm" onClick={() => setAddOpen(true)}>
@@ -133,7 +133,7 @@ function InventoryPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Stock value (at cost)" value={fmtPeso(totalValue)} />
-        <StatCard label="Cases on hand" value={String(totalCases)} />
+        <StatCard label="Cases on hand" value={fmtQty(totalCases)} />
         <StatCard label="Reserved for confirmed orders" value={String(totalReserved)} />
         <StatCard label="Low-stock products" value={String(lowStock.length)} tone={lowStock.length ? "warning" : "default"} />
       </div>
@@ -144,7 +144,7 @@ function InventoryPage() {
           <span className="font-semibold text-warning-foreground">Low stock:</span>
           {lowStock.map((p) => (
             <ToneBadge key={p.id} tone="warning">
-              {p.name} — {Math.max(0, p.cases - p.reserved)} left
+              {p.name} — {fmtQty(Math.max(0, p.cases - p.reserved))} left
             </ToneBadge>
           ))}
         </div>
@@ -181,15 +181,15 @@ function InventoryPage() {
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{p.cases}</TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{p.reserved}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtQty(p.cases)}</TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{fmtQty(p.reserved)}</TableCell>
                   <TableCell className={`text-right font-bold tabular-nums ${available <= p.reorderThreshold ? "text-warning-foreground" : ""}`}>
-                    {available}
+                    {fmtQty(available)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{p.reorderThreshold}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtPeso(p.defaultPrice)}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtPeso(p.cost)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmtPeso(p.cases * p.cost)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtPeso(Math.round(p.cases * p.cost))}</TableCell>
                   <TableCell className="text-[12px]">{supplier?.name ?? "—"}</TableCell>
                   <TableCell className="pr-3">
                     <div className="flex justify-end gap-1">

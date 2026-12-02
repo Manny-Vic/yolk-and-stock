@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { calcOrder, calcProfit } from "@/lib/calc";
 import { accountBalances, creditAging, inventoryValue, purchasePayable, supplierStats } from "@/lib/derive";
-import { fmtPeso, todayISO } from "@/lib/money";
+import { fmtPeso, fmtQty, todayISO } from "@/lib/money";
 import { EXPENSE_CATEGORIES } from "@/lib/types";
 import { useStore } from "@/store/useStore";
 
@@ -75,8 +75,8 @@ function ReportsPage() {
       for (const l of o.lines) {
         const row = map.get(l.productId) ?? { name: l.productName, qty: 0, revenue: 0, cogs: 0 };
         row.qty += l.qty;
-        row.revenue += l.qty * (l.unitPrice - (l.discountType === "percent" ? Math.round(l.unitPrice * (l.discount / 100)) : Math.min(l.discount, l.unitPrice)));
-        row.cogs += l.qty * l.unitCost;
+        row.revenue += Math.round(l.qty * (l.unitPrice - (l.discountType === "percent" ? Math.round(l.unitPrice * (l.discount / 100)) : Math.min(l.discount, l.unitPrice))));
+        row.cogs += Math.round(l.qty * l.unitCost);
         map.set(l.productId, row);
       }
     }
@@ -144,7 +144,7 @@ function ReportsPage() {
           .filter((po) => po.receivedDate && po.receivedDate >= from && po.receivedDate <= to)
           .reduce((s, po) => s + (po.items.find((it) => it.productId === p.id)?.accepted ?? 0), 0);
         const sold = inRange.reduce((s, o) => s + (o.lines.find((l) => l.productId === p.id)?.qty ?? 0), 0);
-        return { name: p.name, received, sold, onHand: p.cases, value: p.cases * p.cost };
+        return { name: p.name, received, sold, onHand: p.cases, value: Math.round(p.cases * p.cost) };
       }),
     [products, purchases, inRange, from, to],
   );
@@ -277,7 +277,7 @@ function ReportsPage() {
           </ReportBlock>
           <ReportBlock title="Inventory movement (cases)">
             {movement.map((m) => (
-              <Row key={m.name} label={m.name} value={`+${m.received} in / −${m.sold} out · ${m.onHand} on hand`} />
+              <Row key={m.name} label={m.name} value={`+${fmtQty(m.received)} in / −${fmtQty(m.sold)} out · ${fmtQty(m.onHand)} on hand`} />
             ))}
           </ReportBlock>
           <ReportBlock title="Cash reconciliation">

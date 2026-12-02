@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { calcOrder, perCaseDiscountCents } from "@/lib/calc";
-import { fmtDate, fmtPeso, fmtTime } from "@/lib/money";
+import { casesWord, fmtDate, fmtPeso, fmtQty, fmtTime } from "@/lib/money";
 import { printHtml } from "@/lib/print";
 import type { Order, Settings } from "@/lib/types";
 import { METHOD_LABEL, useStore } from "@/store/useStore";
@@ -26,7 +26,7 @@ export function receiptHtml(order: Order, settings: Settings): string {
     .map((l) => {
       const perCase = perCaseDiscountCents(l);
       const disc = l.discount > 0 ? (l.discountType === "percent" ? `−${l.discount}%` : `−${fmtPeso(l.discount)}`) : "—";
-      return `<tr><td>${esc(l.productName)}<br><span class="muted">${l.qty} × ${fmtPeso(l.unitPrice)} ${disc === "—" ? "" : `· ${disc}`}</span></td><td class="num">${fmtPeso(l.qty * (l.unitPrice - perCase))}</td></tr>`;
+      return `<tr><td>${esc(l.productName)}<br><span class="muted">${fmtQty(l.qty)} × ${fmtPeso(l.unitPrice)} ${disc === "—" ? "" : `· ${disc}`}</span></td><td class="num">${fmtPeso(Math.round(l.qty * (l.unitPrice - perCase)))}</td></tr>`;
     })
     .join("");
   const payRows = order.payments
@@ -87,11 +87,11 @@ export function ReceiptDialog({ order, open, onOpenChange }: { order: Order | nu
                     <td className="py-1.5">
                       <div className="font-semibold">{l.productName}</div>
                       <div className="text-[11px] text-muted-foreground">
-                        {l.qty} cases × {fmtPeso(l.unitPrice)}
+                        {fmtQty(l.qty)} {casesWord(l.qty)} × {fmtPeso(l.unitPrice)}
                         {disc ? ` ${disc}` : ""} = {fmtPeso(l.unitPrice - perCase)}/case
                       </div>
                     </td>
-                    <td className="py-1.5 text-right font-semibold tabular-nums">{fmtPeso(l.qty * (l.unitPrice - perCase))}</td>
+                    <td className="py-1.5 text-right font-semibold tabular-nums">{fmtPeso(Math.round(l.qty * (l.unitPrice - perCase)))}</td>
                   </tr>
                 );
               })}

@@ -1,9 +1,9 @@
 import { useStore } from "@/store/useStore";
-import { fmtPeso } from "@/lib/money";
+import { casesWord, fmtPeso, fmtQty } from "@/lib/money";
 import { ToneBadge } from "@/components/shared/status-badge";
 import { cn } from "@/lib/utils";
 
-const QUICK = [1, 5, 10];
+const QUICK = [0.5, 1, 5, 10];
 
 export function ProductGrid() {
   const products = useStore((s) => s.products);
@@ -41,7 +41,7 @@ export function ProductGrid() {
               <img src={p.image} alt={p.name} loading="lazy" width={768} height={768} className="h-24 w-full object-cover" />
               {inCart > 0 ? (
                 <span className="absolute right-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground shadow">
-                  {inCart} in order
+                  {fmtQty(inCart)} in order
                 </span>
               ) : null}
               {low && !out ? (
@@ -63,20 +63,21 @@ export function ProductGrid() {
               <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-muted-foreground">
                 <span className="min-w-0">{p.size}</span>
                 <span className="shrink-0 tabular-nums">
-                  {available} case{available === 1 ? "" : "s"}
+                  {fmtQty(available)} {casesWord(available)}
                   {reserve && p.reserved > 0 ? ` · ${p.reserved} res.` : ""}
                 </span>
               </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <div className="mt-2 grid grid-cols-4 gap-1" onClick={(e) => e.stopPropagation()}>
                 {QUICK.map((q) => (
                   <button
                     key={q}
                     type="button"
                     disabled={out}
+                    aria-label={q === 0.5 ? `Add half a case of ${p.name}` : `Add ${q} case${q === 1 ? "" : "s"} of ${p.name}`}
                     onClick={() => addToCart(p.id, q)}
                     className="rounded-lg border bg-secondary/70 py-2 text-xs font-bold transition hover:bg-accent active:scale-95 disabled:opacity-50 lg:py-1"
                   >
-                    +{q}
+                    +{fmtQty(q)}
                   </button>
                 ))}
               </div>
@@ -86,7 +87,7 @@ export function ProductGrid() {
       })}
       <div className="col-span-full flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
         <ToneBadge tone="secondary">Tip</ToneBadge>
-        Click a card to add 1 case · use +1 / +5 / +10 to jump · click any number in the order to edit it.
+        Click a card to add 1 case · use +½ / +1 / +5 / +10 to jump · click any number in the order to edit it.
       </div>
     </div>
   );

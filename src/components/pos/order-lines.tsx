@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { EditableNumber } from "@/components/shared/editable-number";
 import { perCaseDiscountCents } from "@/lib/calc";
-import { fmtPeso, parsePercent, parsePeso, parseQty } from "@/lib/money";
+import { fmtPeso, fmtQty, parsePercent, parsePeso, parseQty } from "@/lib/money";
 import type { DiscountType } from "@/lib/types";
 import { useStore } from "@/store/useStore";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -50,7 +50,7 @@ export function OrderLines() {
           const product = products.find((p) => p.id === l.productId);
           const perCase = perCaseDiscountCents(l);
           const net = l.unitPrice - perCase;
-          const total = l.qty * net;
+          const total = Math.round(l.qty * net);
           const changed = !!product && l.unitPrice !== product.defaultPrice;
           const isPercent = l.discountType === "percent";
           const discDisplay = l.discount > 0 ? (isPercent ? `${l.discount}%` : fmtPeso(l.discount)) : "—";
@@ -69,8 +69,8 @@ export function OrderLines() {
                     variant="outline"
                     size="icon"
                     aria-label={`One less case of ${l.productName}`}
-                    disabled={l.qty <= 1}
-                    onClick={() => setLineQty(l.id, l.qty - 1)}
+                    disabled={l.qty <= 0.5}
+                    onClick={() => setLineQty(l.id, l.qty > 1 ? l.qty - 1 : 0.5)}
                     className="size-9 touch-manipulation lg:size-8"
                   >
                     <Minus className="size-4" />
@@ -78,7 +78,7 @@ export function OrderLines() {
                   <EditableNumber
                     ariaLabel={`Quantity of ${l.productName} in cases`}
                     value={l.qty}
-                    display={String(l.qty)}
+                    display={fmtQty(l.qty)}
                     draft={String(l.qty)}
                     parse={parseQty}
                     onCommit={(v) => setLineQty(l.id, v)}

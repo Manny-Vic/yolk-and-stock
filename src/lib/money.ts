@@ -27,11 +27,37 @@ export function parsePeso(input: string): number | null {
 }
 
 /** Parse a case quantity. Integers ≥ 0. */
+/**
+ * Parse a number of cases. Whole cases or half cases: "3", "0.5", ".5", "1.5", "½", "1½", "1/2", "1 1/2".
+ * Anything that is not a multiple of ½ is rejected.
+ */
 export function parseQty(input: string): number | null {
-  const cleaned = input.replace(/[,\s]/g, "");
-  if (cleaned === "" || !/^\d+$/.test(cleaned)) return null;
-  const n = parseInt(cleaned, 10);
-  return Number.isFinite(n) ? n : null;
+  let s = input.trim().replace(/,/g, "");
+  if (s === "") return null;
+  let half = false;
+  const h = s.match(/^(\d*)\s*(?:½|1\/2)$/);
+  if (h) {
+    s = h[1] || "0";
+    half = true;
+  }
+  s = s.replace(/\s/g, "");
+  if (!/^\d*\.?\d*$/.test(s) || s === "" || s === ".") return null;
+  const n = Number(s) + (half ? 0.5 : 0);
+  if (!Number.isFinite(n) || !Number.isInteger(n * 2)) return null;
+  return n;
+}
+
+/** Show a case count with halves as "½": 0.5 → "½", 2.5 → "2½", 3 → "3". */
+export function fmtQty(n: number): string {
+  const whole = Math.floor(n);
+  const hasHalf = Math.abs(n - whole - 0.5) < 1e-9;
+  if (!hasHalf) return String(Math.round(n));
+  return whole === 0 ? "½" : `${whole}½`;
+}
+
+/** "case" or "cases" for a count (½ and 1 are singular). */
+export function casesWord(n: number): string {
+  return n <= 1 ? "case" : "cases";
 }
 
 /** Parse a percentage 0–100. */

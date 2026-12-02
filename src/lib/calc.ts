@@ -24,10 +24,11 @@ export function perCaseDiscountCents(line: Pick<OrderLine, "unitPrice" | "discou
 
 export function calcLine(line: OrderLine): LineCalc {
   const perCase = perCaseDiscountCents(line);
-  const gross = line.qty * line.unitPrice;
-  const discount = line.qty * perCase;
+  // Half cases can make half-centavo amounts; round each line to whole centavos.
+  const gross = Math.round(line.qty * line.unitPrice);
   const effective = line.unitPrice - perCase;
-  const total = line.qty * effective;
+  const total = Math.round(line.qty * effective);
+  const discount = gross - total;
   return { gross, discount, effective, total, perCase };
 }
 
@@ -184,7 +185,7 @@ export interface ProfitCalc {
 export function calcProfit(o: OrderLike): ProfitCalc {
   const t = calcOrder(o);
   const netSales = t.afterLine - t.orderDiscount;
-  const cogs = o.lines.reduce((s, l) => s + l.qty * (l.unitCost || 0), 0);
+  const cogs = o.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCost || 0)), 0);
   const profit = netSales - cogs;
   const marginPct = netSales > 0 ? Math.round((profit / netSales) * 1000) / 10 : null;
   const belowCost = o.lines

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { calcOrder, calcProfit, fmtMargin, paymentStatus } from "@/lib/calc";
-import { fmtDate, fmtPeso } from "@/lib/money";
+import { fmtDate, fmtPeso, fmtQty } from "@/lib/money";
 import { ORDER_SOURCES, type FulfillmentStatus } from "@/lib/types";
 import { useStore } from "@/store/useStore";
 
@@ -157,7 +157,7 @@ function OrdersPage() {
                 </TableCell>
                 <TableCell className="whitespace-nowrap">{fmtDate(order.date)}</TableCell>
                 <TableCell>{order.customerName}</TableCell>
-                <TableCell className="text-right tabular-nums">{totals.cases}</TableCell>
+                <TableCell className="text-right tabular-nums">{fmtQty(totals.cases)}</TableCell>
                 <TableCell className="text-right font-bold tabular-nums">{fmtPeso(totals.total)}</TableCell>
                 <TableCell className="text-right tabular-nums">{fmtPeso(totals.paid)}</TableCell>
                 <TableCell className={`text-right tabular-nums ${totals.balance > 0 ? "font-semibold text-warning-foreground" : ""}`}>

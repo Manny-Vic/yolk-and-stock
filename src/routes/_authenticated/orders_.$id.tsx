@@ -39,7 +39,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FULFILLMENT_LABELS, calcOrder, calcProfit, fmtMargin, perCaseDiscountCents } from "@/lib/calc";
-import { fmtDate, fmtPeso, fmtTime } from "@/lib/money";
+import { fmtDate, fmtPeso, fmtQty, fmtTime } from "@/lib/money";
 import { printHtml } from "@/lib/print";
 import type { FulfillmentStatus } from "@/lib/types";
 import { METHOD_LABEL, useStore } from "@/store/useStore";
@@ -250,12 +250,12 @@ function OrderDetailPage() {
                   return (
                     <TableRow key={l.id}>
                       <TableCell className="pl-4 font-semibold">{l.productName}</TableCell>
-                      <TableCell className="text-right tabular-nums">{l.qty}</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtQty(l.qty)}</TableCell>
                       <TableCell className="text-right tabular-nums">{fmtPeso(l.unitPrice)}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {l.discount > 0 ? (l.discountType === "percent" ? `${l.discount}%` : `−${fmtPeso(l.discount)}`) : "—"}
                       </TableCell>
-                      <TableCell className="text-right font-bold tabular-nums">{fmtPeso(l.qty * (l.unitPrice - perCase))}</TableCell>
+                      <TableCell className="text-right font-bold tabular-nums">{fmtPeso(Math.round(l.qty * (l.unitPrice - perCase)))}</TableCell>
                     </TableRow>
                   );
                 })}

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { calcOrder, perCaseDiscountCents, validateDiscount } from "@/lib/calc";
-import { addDaysISO, fmtPeso, todayISO } from "@/lib/money";
+import { addDaysISO, casesWord, fmtPeso, fmtQty, todayISO } from "@/lib/money";
 import type {
   Account,
   AuditEntry,
@@ -475,7 +475,7 @@ export const useStore = create<StoreState>()(
           const p = st.products.find((x) => x.id === line.productId);
           if (!p) continue;
           const available = reserve ? p.cases - p.reserved : p.cases;
-          if (line.qty > available) stockErrors.push(`${p.name} (only ${available} case${available === 1 ? "" : "s"} available)`);
+          if (line.qty > available) stockErrors.push(`${p.name} (only ${fmtQty(available)} ${casesWord(available)} available)`);
         }
         if (stockErrors.length) throw new Error(`Not enough stock — ${stockErrors.join("; ")}`);
 
