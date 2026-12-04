@@ -27,13 +27,32 @@ export function parsePeso(input: string): number | null {
 }
 
 /** Parse a case quantity. Integers ≥ 0. */
+export const TRAYS_PER_CASE = 12;
+
+/** Snap a case count to whole trays (1/12 case), removing floating-point dust. */
+export function snapQty(n: number): number {
+  return Math.round(n * TRAYS_PER_CASE) / TRAYS_PER_CASE;
+}
+
+/** Whole trays in a case count (2.25 cases → 27 trays). */
+export function toTrays(n: number): number {
+  return Math.round(n * TRAYS_PER_CASE);
+}
+
 /**
- * Parse a number of cases. Whole cases or half cases: "3", "0.5", ".5", "1.5", "½", "1½", "1/2", "1 1/2".
- * Anything that is not a multiple of ½ is rejected.
+ * Parse a number of cases. Accepts whole or half cases ("3", "0.5", "1½", "1/2", "1 1/2")
+ * and trays ("3t", "3 trays", "1 + 3t", "2 3t" = 2 cases and 3 trays). 1 case = 12 trays.
  */
 export function parseQty(input: string): number | null {
-  let s = input.trim().replace(/,/g, "");
+  let s = input.trim().toLowerCase().replace(/,/g, "");
   if (s === "") return null;
+  let trays = 0;
+  const t = s.match(/^(.*?)\s*\+?\s*(\d+)\s*(?:t|tray|trays)$/);
+  if (t) {
+    trays = Number(t[2]);
+    s = t[1]!.trim().replace(/\+$/, "").trim();
+    if (s === "") return trays > 0 ? snapQty(trays / TRAYS_PER_CASE) : null;
+  }
   let half = false;
   const h = s.match(/^(\d*)\s*(?:½|1\/2)$/);
   if (h) {
@@ -42,17 +61,44 @@ export function parseQty(input: string): number | null {
   }
   s = s.replace(/\s/g, "");
   if (!/^\d*\.?\d*$/.test(s) || s === "" || s === ".") return null;
-  const n = Number(s) + (half ? 0.5 : 0);
-  if (!Number.isFinite(n) || !Number.isInteger(n * 2)) return null;
-  return n;
+  const cases = Number(s) + (half ? 0.5 : 0);
+  if (!Number.isFinite(cases) || !Number.isInteger(cases * 2)) return null;
+  return snapQty(cases + trays / TRAYS_PER_CASE);
 }
 
-/** Show a case count with halves as "½": 0.5 → "½", 2.5 → "2½", 3 → "3". */
+/**
+ * Short case count: 3 → "3", 0.5 → "½", 2.5 → "2½", 3 trays → "3t", 2 cases 3 trays → "2 + 3t".
+ */
 export function fmtQty(n: number): string {
-  const whole = Math.floor(n);
-  const hasHalf = Math.abs(n - whole - 0.5) < 1e-9;
-  if (!hasHalf) return String(Math.round(n));
-  return whole === 0 ? "½" : `${whole}½`;
+  const t = toTrays(n);
+  const whole = Math.floor(t / TRAYS_PER_CASE);
+  const r = t - whole * TRAYS_PER_CASE;
+  if (r === 0) return String(whole);
+  if (r === 6) return whole === 0 ? "½" : `${whole}½`;
+  return whole === 0 ? `${r}t` : `${whole} + ${r}t`;
+}
+
+/** Full words: "1 case", "3 cases", "½ case", "1 tray", "2 cases + 3 trays". */
+export function fmtCases(n: number): string {
+  const t = toTrays(n);
+  const whole = Math.floor(t / TRAYS_PER_CASE);
+  const r = t - whole * TRAYS_PER_CASE;
+  if (r === 6) return `${whole === 0 ? "½" : `${whole}½`} ${whole >= 1 ? "cases" : "case"}`;
+  const c = `${whole} case${whole === 1 ? "" : "s"}`;
+  const tr = `${r} tray${r === 1 ? "" : "s"}`;
+  if (r === 0) return c;
+  return whole === 0 ? tr : `${c} + ${tr}`;
+}
+
+/**
+ * Quantity × price text for receipts: "3 × ₱1,980.00", "½ × ₱1,980.00", "3 trays × ₱165.00",
+ * or "2 cases + 3 trays @ ₱1,980.00/case" for a mix.
+ */
+export function qtyPriceText(qty: number, unitPrice: number): string {
+  const t = toTrays(qty);
+  if (t % 6 === 0) return `${fmtQty(qty)} × ${fmtPeso(unitPrice)}`;
+  if (t < TRAYS_PER_CASE) return `${t} tray${t === 1 ? "" : "s"} × ${fmtPeso(Math.round(unitPrice / TRAYS_PER_CASE))}`;
+  return `${fmtCases(qty)} @ ${fmtPeso(unitPrice)}/case`;
 }
 
 /** "case" or "cases" for a count (½ and 1 are singular). */

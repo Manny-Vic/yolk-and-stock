@@ -15,7 +15,8 @@ import { ArrowDown, ArrowUp, Check, GripVertical, Move } from "lucide-react";
 import { toast } from "sonner";
 
 import { useStore } from "@/store/useStore";
-import { casesWord, fmtPeso, fmtQty } from "@/lib/money";
+import { TRAYS_PER_CASE, fmtCases, fmtPeso, fmtQty } from "@/lib/money";
+import { sellsByTray } from "@/lib/tray";
 import { ToneBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -359,7 +360,7 @@ function ProductCard({
         <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-muted-foreground">
           <span className="min-w-0">{p.size}</span>
           <span className="shrink-0 tabular-nums">
-            {fmtQty(available)} {casesWord(available)}
+            {fmtCases(available)}
             {reserve && p.reserved > 0 ? ` · ${fmtQty(p.reserved)} res.` : ""}
           </span>
         </div>
@@ -377,6 +378,20 @@ function ProductCard({
             </button>
           ))}
         </div>
+        {sellsByTray(p) ? (
+          <button
+            type="button"
+            disabled={available < 1 / TRAYS_PER_CASE - 1e-9}
+            aria-label={`Add one tray of ${p.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAdd(1 / TRAYS_PER_CASE);
+            }}
+            className="mt-1 w-full rounded-lg border border-dashed bg-background py-2 text-xs font-bold transition hover:bg-accent active:scale-95 disabled:opacity-50 lg:py-1"
+          >
+            +1 tray · {fmtPeso(Math.round(p.defaultPrice / TRAYS_PER_CASE))}
+          </button>
+        ) : null}
       </div>
     </div>
   );

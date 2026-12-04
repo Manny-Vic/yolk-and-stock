@@ -3,7 +3,8 @@ import { toast } from "sonner";
 
 import { EditableNumber } from "@/components/shared/editable-number";
 import { perCaseDiscountCents } from "@/lib/calc";
-import { fmtPeso, fmtQty, parsePercent, parsePeso, parseQty } from "@/lib/money";
+import { TRAYS_PER_CASE, fmtPeso, fmtQty, parsePercent, parsePeso, parseQty, toTrays } from "@/lib/money";
+import { sellsByTray } from "@/lib/tray";
 import type { DiscountType } from "@/lib/types";
 import { useStore } from "@/store/useStore";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -51,6 +52,11 @@ export function OrderLines() {
           const perCase = perCaseDiscountCents(l);
           const net = l.unitPrice - perCase;
           const total = Math.round(l.qty * net);
+          // Lines with loose trays step by 1 tray; whole/half-case lines step by 1 case.
+          const byTray = toTrays(l.qty) % 6 !== 0;
+          const step = byTray ? 1 / TRAYS_PER_CASE : 1;
+          const minQty = byTray ? 1 / TRAYS_PER_CASE : 0.5;
+          const unit = byTray ? "tray" : "case";
           const changed = !!product && l.unitPrice !== product.defaultPrice;
           const isPercent = l.discountType === "percent";
           const discDisplay = l.discount > 0 ? (isPercent ? `${l.discount}%` : fmtPeso(l.discount)) : "—";
@@ -59,7 +65,10 @@ export function OrderLines() {
               <TableCell className="pl-4">
                 <div className="font-semibold">{l.productName}</div>
                 {product ? (
-                  <div className="text-[11px] text-muted-foreground">Default {fmtPeso(product.defaultPrice)}/case</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Default {fmtPeso(product.defaultPrice)}/case
+                    {sellsByTray(product) ? ` · ${fmtPeso(Math.round(product.defaultPrice / TRAYS_PER_CASE))}/tray` : ""}
+                  </div>
                 ) : null}
               </TableCell>
               <TableCell className="text-right">
@@ -68,9 +77,9 @@ export function OrderLines() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    aria-label={`One less case of ${l.productName}`}
-                    disabled={l.qty <= 0.5}
-                    onClick={() => setLineQty(l.id, l.qty > 1 ? l.qty - 1 : 0.5)}
+                    aria-label={`One less ${unit} of ${l.productName}`}
+                    disabled={l.qty <= minQty + 1e-9}
+                    onClick={() => setLineQty(l.id, byTray || l.qty > 1 ? l.qty - step : 0.5)}
                     className="size-9 touch-manipulation lg:size-8"
                   >
                     <Minus className="size-4" />
@@ -79,7 +88,7 @@ export function OrderLines() {
                     ariaLabel={`Quantity of ${l.productName} in cases`}
                     value={l.qty}
                     display={fmtQty(l.qty)}
-                    draft={String(l.qty)}
+                    draft={fmtQty(l.qty)}
                     parse={parseQty}
                     onCommit={(v) => setLineQty(l.id, v)}
                     className="min-w-8 text-center font-semibold"
@@ -89,8 +98,8 @@ export function OrderLines() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    aria-label={`One more case of ${l.productName}`}
-                    onClick={() => setLineQty(l.id, l.qty + 1)}
+                    aria-label={`One more ${unit} of ${l.productName}`}
+                    onClick={() => setLineQty(l.id, l.qty + step)}
                     className="size-9 touch-manipulation lg:size-8"
                   >
                     <Plus className="size-4" />

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { calcOrder, perCaseDiscountCents, validateDiscount } from "@/lib/calc";
-import { addDaysISO, casesWord, fmtPeso, fmtQty, todayISO } from "@/lib/money";
+import { addDaysISO, fmtCases, fmtPeso, snapQty, todayISO } from "@/lib/money";
 import type {
   Account,
   AuditEntry,
@@ -49,6 +49,11 @@ export const METHOD_ACCOUNT: Record<Exclude<PaymentMethod, "credit">, string> = 
   maya: "acc-maya",
   bank: "acc-bank",
 };
+
+/** Total cases of one product across all lines of an order (an order can have several lines per product). */
+function qtyOf(lines: { productId: string; qty: number }[], productId: string): number {
+  return snapQty(lines.filter((l) => l.productId === productId).reduce((sum, l) => sum + l.qty, 0));
+}
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -166,7 +171,7 @@ export interface StoreState {
 
   // Inventory
   adjustStock: (productId: string, delta: number, reason: string, note?: string) => void;
-  updateProduct: (productId: string, patch: Partial<Pick<Product, "name" | "defaultPrice" | "cost" | "reorderThreshold" | "supplierId" | "group">>) => void;
+  updateProduct: (productId: string, patch: Partial<Pick<Product, "name" | "defaultPrice" | "cost" | "reorderThreshold" | "supplierId" | "group" | "sellByTray">>) => void;
   /**
    * Put products in a new order (ids of ALL products, in display order). Optionally change some
    * products' variety group at the same time (undefined = no group).
@@ -357,7 +362,7 @@ export const useStore = create<StoreState>()(
           if (!state.settings.separateLinesOnRepeat) {
             const existing = lines.find((l) => l.productId === productId);
             if (existing) {
-              lines = lines.map((l) => (l.id === existing.id ? { ...l, qty: l.qty + qty } : l));
+              lines = lines.map((l) => (l.id === existing.id ? { ...l, qty: snapQty(l.qty + qty) } : l));
               return { cart: { ...state.cart, lines } };
             }
           }
@@ -381,7 +386,7 @@ export const useStore = create<StoreState>()(
             return { cart: { ...state.cart, lines: state.cart.lines.filter((l) => l.id !== lineId) } };
           }
           return {
-            cart: { ...state.cart, lines: state.cart.lines.map((l) => (l.id === lineId ? { ...l, qty } : l)) },
+            cart: { ...state.cart, lines: state.cart.lines.map((l) => (l.id === lineId ? { ...l, qty: snapQty(qty) } : l)) },
           };
         });
       },
@@ -476,11 +481,11 @@ export const useStore = create<StoreState>()(
         if (!cart.lines.length) throw new Error("Add at least one product to the order.");
         const reserve = st.settings.reserveOnConfirm;
         const stockErrors: string[] = [];
-        for (const line of cart.lines) {
-          const p = st.products.find((x) => x.id === line.productId);
+        for (const productId of new Set(cart.lines.map((l) => l.productId))) {
+          const p = st.products.find((x) => x.id === productId);
           if (!p) continue;
           const available = reserve ? p.cases - p.reserved : p.cases;
-          if (line.qty > available) stockErrors.push(`${p.name} (only ${fmtQty(available)} ${casesWord(available)} available)`);
+          if (qtyOf(cart.lines, productId) > available + 1e-9) stockErrors.push(`${p.name} (only ${fmtCases(available)} available)`);
         }
         if (stockErrors.length) throw new Error(`Not enough stock — ${stockErrors.join("; ")}`);
 
@@ -533,9 +538,9 @@ export const useStore = create<StoreState>()(
 
         set((state) => {
           const products = state.products.map((p) => {
-            const q = order.lines.find((l) => l.productId === p.id)?.qty ?? 0;
+            const q = qtyOf(order.lines, p.id);
             if (!q) return p;
-            return reserve ? { ...p, reserved: p.reserved + q } : { ...p, cases: Math.max(0, p.cases - q) };
+            return reserve ? { ...p, reserved: snapQty(p.reserved + q) } : { ...p, cases: Math.max(0, snapQty(p.cases - q)) };
           });
           const cashEntries = [...state.cashEntries];
           for (const p of payments) {
@@ -577,8 +582,8 @@ export const useStore = create<StoreState>()(
 
         if (status === "fulfilled" && !o.stockDeducted) {
           products = products.map((p) => {
-            const q = o.lines.find((l) => l.productId === p.id)?.qty ?? 0;
-            return q ? { ...p, cases: Math.max(0, p.cases - q) } : p;
+            const q = qtyOf(o.lines, p.id);
+            return q ? { ...p, cases: Math.max(0, snapQty(p.cases - q)) } : p;
           });
           reservedCases = 0;
         }
@@ -587,8 +592,8 @@ export const useStore = create<StoreState>()(
           else {
             // return deducted stock
             products = products.map((p) => {
-              const q = o.lines.find((l) => l.productId === p.id)?.qty ?? 0;
-              return q ? { ...p, cases: p.cases + q } : p;
+              const q = qtyOf(o.lines, p.id);
+              return q ? { ...p, cases: snapQty(p.cases + q) } : p;
             });
           }
         }
@@ -651,7 +656,7 @@ export const useStore = create<StoreState>()(
         set((state) => {
           const p = state.products.find((x) => x.id === productId);
           if (!p) return {};
-          const cases = Math.max(0, p.cases + delta);
+          const cases = Math.max(0, snapQty(p.cases + delta));
           return {
             products: state.products.map((x) => (x.id === productId ? { ...x, cases } : x)),
             auditLog: audit(state, `Stock adjustment — ${reason}`, `${p.name} ${delta > 0 ? "+" : ""}${delta} case(s). ${note ?? ""}`.trim()),

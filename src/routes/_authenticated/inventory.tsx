@@ -24,6 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
+import { sellsByTray } from "@/lib/tray";
 import { fmtPeso, fmtQty, parsePeso, parseQty, todayISO } from "@/lib/money";
 import { inventoryValue } from "@/lib/derive";
 import type { Product } from "@/lib/types";
@@ -74,6 +76,7 @@ function InventoryPage() {
   const [editThreshold, setEditThreshold] = useState("");
   const [editSupplier, setEditSupplier] = useState("");
   const [editGroup, setEditGroup] = useState("");
+  const [editTray, setEditTray] = useState(false);
 
   const totalValue = inventoryValue(products);
   const totalCases = products.reduce((s, p) => s + p.cases, 0);
@@ -102,6 +105,7 @@ function InventoryPage() {
     setEditThreshold(String(p.reorderThreshold));
     setEditSupplier(p.supplierId);
     setEditGroup(p.group ?? "");
+    setEditTray(sellsByTray(p));
   };
 
   const submitEdit = () => {
@@ -113,7 +117,7 @@ function InventoryPage() {
       toast.error("Enter valid price, cost, and threshold values.");
       return;
     }
-    updateProduct(editFor.id, { defaultPrice: price, cost, reorderThreshold: threshold, supplierId: editSupplier, group: editGroup.trim() || undefined });
+    updateProduct(editFor.id, { defaultPrice: price, cost, reorderThreshold: threshold, supplierId: editSupplier, group: editGroup.trim() || undefined, sellByTray: editTray });
     toast.success(`${editFor.name} updated`);
     setEditFor(null);
   };
@@ -324,6 +328,15 @@ function InventoryPage() {
               </datalist>
               <p className="mt-1 text-[11px] text-muted-foreground">Products with the same group show together on New Order when “Group by variety” is on.</p>
             </div>
+            <Label className="flex items-start gap-2 rounded-lg border p-3 text-xs font-normal">
+              <Switch checked={editTray} onCheckedChange={(v) => setEditTray(v === true)} className="mt-0.5" />
+              <span>
+                <span className="font-semibold">Also sell by the tray</span>
+                <span className="block text-muted-foreground">
+                  1 tray = 1/12 case{editFor ? ` · ${fmtPeso(Math.round((parsePeso(editPrice) ?? editFor.defaultPrice) / 12))} per tray` : ""}. Turn off for products already counted per tray or box.
+                </span>
+              </span>
+            </Label>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditFor(null)}>Cancel</Button>

@@ -95,6 +95,8 @@ export interface Product {
   supplierId: string;
   /** Variety group shown as a section on New Order, e.g. "Chicken eggs", "Balut & Maalat". */
   group?: string | undefined;
+  /** Show a "+1 tray" button (1 tray = 1/12 case). Unset = automatic from the size text. */
+  sellByTray?: boolean | undefined;
 }
 
 export interface Customer {
