@@ -14,6 +14,7 @@ import type {
   FulfillmentStatus,
   Order,
   OrderLine,
+  OrderRefund,
   Payment,
   PaymentMethod,
   Product,
@@ -24,6 +25,7 @@ import type {
   Supplier,
 } from "@/lib/types";
 import { shiftSummary } from "@/lib/shift";
+import { refundableByMethod } from "@/lib/refund";
 import { landedCostPerCase, weightedAverageCost } from "@/lib/costing";
 import { purchasePayable, purchaseTotal, returnableCases } from "@/lib/derive";
 import {
@@ -158,6 +160,13 @@ export interface StoreState {
   // Orders
   completeOrder: (payments: NewPayment[]) => string;
   setOrderStatus: (orderId: string, status: FulfillmentStatus) => void;
+  /**
+   * Take the payments of a CANCELLED order back out of the accounts.
+   * "returned": the customer is given the money now (dated today, current shift).
+   * "void": no money was really received (dated and tagged like the original sale, so old totals correct themselves).
+   * Returns an error message or null.
+   */
+  refundOrder: (orderId: string, mode: "returned" | "void", reason?: string) => string | null;
   recordPayment: (
     orderId: string,
     input: {
@@ -571,6 +580,47 @@ export const useStore = create<StoreState>()(
           };
         });
         return id;
+      },
+
+      refundOrder: (orderId, mode, reason) => {
+        const st = get();
+        const o = st.orders.find((x) => x.id === orderId);
+        if (!o) return "Order not found.";
+        if (o.status !== "cancelled") return "Only cancelled orders can be refunded.";
+        const due = refundableByMethod(o);
+        const methods = Object.keys(due) as PaymentMethod[];
+        if (!methods.length) return "Nothing left to refund on this order.";
+        const ts = new Date().toISOString();
+        const by = staffName(st);
+        const note = reason?.trim() || undefined;
+        const date = mode === "void" ? o.date : todayISO();
+        const shiftId = mode === "void" ? o.shiftId : openShiftId(st);
+        const refunds: OrderRefund[] = methods.map((m) => ({ id: uid(), ts, amount: due[m]!, method: m, mode, reason: note, by }));
+        const total = refunds.reduce((sum, r) => sum + r.amount, 0);
+        set((state) => ({
+          orders: state.orders.map((x) => (x.id === orderId ? { ...x, refunds: [...(x.refunds ?? []), ...refunds] } : x)),
+          cashEntries: [
+            ...state.cashEntries,
+            ...refunds.map((r) => ({
+              id: uid(),
+              date,
+              accountId: METHOD_ACCOUNT[r.method as Exclude<PaymentMethod, "credit">],
+              direction: "out" as const,
+              amount: r.amount,
+              kind: "refund" as const,
+              description: `${mode === "void" ? "Voided payment" : "Refund"} for cancelled ${orderId} (${METHOD_LABEL[r.method]})`,
+              ref: orderId,
+              shiftId,
+              by,
+            })),
+          ],
+          auditLog: audit(
+            state,
+            mode === "void" ? "Payment voided" : "Order refunded",
+            `${orderId} — ${fmtPeso(total)}${note ? ` (${note})` : ""}`,
+          ),
+        }));
+        return null;
       },
 
       setOrderStatus: (orderId, status) => {

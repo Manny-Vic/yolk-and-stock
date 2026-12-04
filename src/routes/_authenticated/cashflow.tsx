@@ -48,6 +48,7 @@ const KIND_LABEL: Record<string, string> = {
   withdrawal: "Owner withdrawal",
   loan_proceeds: "Loan proceeds",
   loan_repayment: "Loan repayment",
+  refund: "Refund",
   transfer: "Transfer",
 };
 

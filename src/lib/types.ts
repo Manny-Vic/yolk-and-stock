@@ -69,6 +69,8 @@ export interface Order {
   orderDiscountType: DiscountType;
   lines: OrderLine[];
   payments: Payment[];
+  /** Refunds recorded after the order was cancelled */
+  refunds?: OrderRefund[] | undefined;
   status: FulfillmentStatus;
   /** Cases reserved for this order (when reservations are enabled) */
   reservedCases: number;
@@ -225,7 +227,20 @@ export type CashEntryKind =
   | "withdrawal"
   | "loan_proceeds"
   | "loan_repayment"
-  | "transfer";
+  | "transfer"
+  | "refund";
+
+/** Money taken back out for a cancelled order. */
+export interface OrderRefund {
+  id: string;
+  ts: string;
+  amount: number;
+  method: PaymentMethod;
+  /** "returned": money handed back now. "void": the payment was never really received. */
+  mode: "returned" | "void";
+  reason?: string | undefined;
+  by?: string | undefined;
+}
 
 export interface CashEntry {
   id: string;

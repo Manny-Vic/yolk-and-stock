@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Ban, CheckCircle2, PackageCheck, Pencil, Printer, Trash2, Wallet } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, PackageCheck, Pencil, Printer, RotateCcw, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { PaymentBadge, StatusBadge } from "@/components/shared/status-badge";
@@ -45,6 +45,8 @@ import type { FulfillmentStatus } from "@/lib/types";
 import { METHOD_LABEL, useStore } from "@/store/useStore";
 import { cn } from "@/lib/utils";
 import { requestOwnerApproval } from "@/components/staff/owner-approval";
+import { refundableByMethod, refundableTotal, refundedTotal } from "@/lib/refund";
+import type { PaymentMethod } from "@/lib/types";
 
 export const Route = createFileRoute("/_authenticated/orders_/$id")({
   head: () => ({
@@ -113,6 +115,11 @@ function OrderDetailPage() {
     }
   };
 
+  const refundOrder = useStore((s) => s.refundOrder);
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundMode, setRefundMode] = useState<"returned" | "void">("returned");
+  const [refundReason, setRefundReason] = useState("");
+
   const advance = (status: FulfillmentStatus, label: string) => {
     setOrderStatus(order.id, status);
     toast.success(`${order.id} → ${label}`);
@@ -154,6 +161,19 @@ function OrderDetailPage() {
             <Printer className="mr-1.5 size-3.5" /> Print
           </Button>
           <ReceiptShareButtons order={order} settings={settings} />
+          {order.status === "cancelled" && refundableTotal(order) > 0 ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => {
+                setRefundMode("returned");
+                setRefundReason("");
+                setRefundOpen(true);
+              }}
+            >
+              <RotateCcw className="mr-1.5 size-3.5" /> Refund {fmtPeso(refundableTotal(order))}
+            </Button>
+          ) : null}
           {t.balance > 0 && order.status !== "cancelled" ? (
             <Button size="sm" onClick={() => { setPayAmount((t.balance / 100).toFixed(2)); setPayOpen(true); }}>
               <Wallet className="mr-1.5 size-3.5" /> Record payment
@@ -209,7 +229,7 @@ function OrderDetailPage() {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Cancel {order.id}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Reserved stock will be released, and any already-deducted stock is returned to inventory. Payments stay on record.
+                    Reserved stock will be released, and any already-deducted stock is returned to inventory. If the order was paid, use “Refund” afterwards to take the money back out of your accounts.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -285,6 +305,24 @@ function OrderDetailPage() {
             ) : (
               <p className="text-xs text-muted-foreground">No payments recorded yet.</p>
             )}
+            {order.refunds?.length ? (
+              <div className="mt-2 space-y-1.5">
+                {order.refunds.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px]">
+                    <div>
+                      <span className="font-semibold">{r.mode === "void" ? "Voided" : "Refunded"} · {METHOD_LABEL[r.method]}</span>
+                      <span className="ml-2 text-[11px] text-muted-foreground">
+                        {fmtDate(r.ts)}
+                        {r.by ? ` · ${r.by}` : ""}
+                        {r.reason ? ` · ${r.reason}` : ""}
+                      </span>
+                    </div>
+                    <span className="font-bold tabular-nums text-destructive">−{fmtPeso(r.amount)}</span>
+                  </div>
+                ))}
+                <div className="text-right text-[12px] text-muted-foreground">Refunded in total: {fmtPeso(refundedTotal(order))}</div>
+              </div>
+            ) : null}
             <Separator className="my-3" />
             <div className="grid gap-1 text-[13px]">
               <DetailRow label="Fulfillment" value={order.fulfillment === "delivery" ? "Delivery" : "Store pickup"} />
@@ -323,6 +361,64 @@ function OrderDetailPage() {
           </div>
         </div>
       </div>
+
+      <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Refund {order.id}</DialogTitle>
+            <DialogDescription>
+              Takes {fmtPeso(refundableTotal(order))} back out of{" "}
+              {(Object.keys(refundableByMethod(order)) as PaymentMethod[]).map((m) => METHOD_LABEL[m]).join(" and ")}. The original payment stays visible in the history.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2" role="radiogroup" aria-label="What happened to the money">
+            {([
+              ["returned", "We gave the money back", "Recorded today. If it's cash, it comes out of today's drawer."],
+              ["void", "No money was actually received", "For orders entered by mistake or as a check. Recorded on the order's own date and shift, so those totals become correct."],
+            ] as const).map(([value, title, hint]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={refundMode === value}
+                onClick={() => setRefundMode(value)}
+                className={cn(
+                  "w-full rounded-lg border p-3 text-left text-sm transition",
+                  refundMode === value ? "border-primary bg-primary/5 ring-2 ring-primary/25" : "hover:bg-accent",
+                )}
+              >
+                <div className="font-semibold">{title}</div>
+                <div className="text-[12px] text-muted-foreground">{hint}</div>
+              </button>
+            ))}
+            <div>
+              <Label className="text-xs">Reason (optional)</Label>
+              <Input className="mt-1" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. checking if stock returns" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRefundOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const amount = fmtPeso(refundableTotal(order));
+                void requestOwnerApproval(`Refund ${order.id}?`, [`${amount} will be taken back out of your accounts.`]).then((ok) => {
+                  if (!ok) return;
+                  const err = refundOrder(order.id, refundMode, refundReason);
+                  if (err) {
+                    toast.error(err);
+                    return;
+                  }
+                  toast.success(`${order.id}: ${amount} refunded`);
+                  setRefundOpen(false);
+                });
+              }}
+            >
+              Refund {fmtPeso(refundableTotal(order))}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent className="sm:max-w-sm">
